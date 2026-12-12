@@ -1,75 +1,76 @@
 # Lumen
 
-Repository-wide; no nested `AGENTS.md`.
+## Where to edit and what to run
 
-## Ownership and contracts
+Run from the repo root. Combine matching rows and always run `git diff --check`.
 
-- `src/` ships unbundled TS/Vue/CSS/declarations as ESM package `@theojs/lumen`. Components
-  (`src/components/index.ts`), composables, types and styles are public; `src/components/common/` is internal.
-  Names, props, exports, CSS variables, paths, `files` and `sideEffects` require compatibility or explicit breaking-change scope.
-- `docs/` is the VitePress site and `workspace:*` integration consumer. `docs/public/` is copied to build output;
-  root `readme.md` is a symlink to `src/readme.md`.
-- Read pins from `.nvmrc`/root `package.json`, constraints from manifests/`pnpm-workspace.yaml`, resolutions from
-  `pnpm-lock.yaml`, and tool versions from config/schema metadata; do not duplicate version snapshots here.
-- Read relevant source/config before editing. Preserve pinned inputs; no incidental content refresh or hand-edited generated
-  files. Registry credentials stay outside the repo; `.npmrc` is intentionally absent.
+| Change                                                 | Checks                                      |
+| ------------------------------------------------------ | ------------------------------------------- |
+| `src/` components, composables or public types         | Format, Types, Build, Pack                  |
+| CSS, including `src/style/`                            | Format, Build, Pack                         |
+| `docs/`, VitePress or Cloudflare config                | Format, Build                               |
+| Declarations: `src/scripts/generate-dts.cjs`           | Regenerate, then check as public types      |
+| Dependencies, exports, package files or release config | Frozen install, Format, Types, Build, Pack  |
+| Build, CI or tooling behavior                          | Regression tests and all affected checks    |
+| Only `AGENTS.md`                                       | Verify paths, commands and single-file diff |
 
-## Working safely
+- **Frozen install:** `pnpm install --frozen-lockfile` with the pinned tools.
+- **Format:** `pnpm run format:check` runs Biome (format, lint, imports). `pnpm run format` writes fixes.
+- **Types:** `pnpm -C src exec tsc --noEmit -p tsconfig.json` checks source TS, not all Vue templates.
+- **Pack:** `npm_config_cache=/tmp/lumen-npm-cache npm pack --dry-run --json ./src`. Review the full file list.
+- **Build:** `pnpm run build` calls `pnpm -F=docs build` (`vitepress build`). This tests integration, not
+  Format, Types or Pack. Include Build for relevant tooling changes. There is no separate test suite.
+  For a standalone Lumen build on the shared host, run this instead:
+  `flock -w 60 -E 75 /tmp/workspace-content-build-0902.lock pnpm run build`.
+  Exit 75 means contention. Retry within task limits; never bypass the lock or kill its holder.
 
-- Check cwd/origin, branch/upstream, head/base, ahead/behind, worktree/index/untracked, stash and Git operations once.
-  Preserve existing edits: no stash/reset/clean/overwrite. If clean and behind the intended upstream, `git pull --ff-only`;
-  report divergence/unknown edits. Recheck remote/candidate guards before delivery.
-- Reuse installed tools/dependencies. When needed, `pnpm install --frozen-lockfile`; authorized dependency edits use pnpm
-  with a matching lockfile. Never validate with `pnpm clean` or its subcommands: they delete dependencies/output/lockfile.
-- Keep logs/tools outside build-cleaned caches. Validate the final candidate once; reuse only with unchanged head/base,
-  diff, pinned inputs, lock/config, toolchain and relevant environment. Concrete failures invalidate affected evidence;
-  do not suppress them or collapse distinct assertions.
+## Before editing
 
-## Checks
+- Check cwd, origin, branch/upstream, head/base, ahead/behind, worktree, index, untracked files, stashes
+  and active Git operations once. If clean and behind the intended upstream, run `git pull --ff-only`.
+  Report divergence or unfamiliar edits. Never stash, reset, clean or overwrite existing work.
+- Read the relevant code and config. Preserve pins; avoid unrelated refreshes and speculative safeguards.
+  Use `.nvmrc` and root `package.json` for Node and pnpm, manifests and `pnpm-workspace.yaml` for constraints,
+  `pnpm-lock.yaml` for resolutions and config schemas for tool versions. Keep version snapshots out of this guide.
+- Reuse installed tools and dependencies or run a frozen install if needed. For approved dependency edits,
+  use pnpm and update the lockfile. Never validate with `pnpm clean` or its subtasks: they can delete it.
+- Verify pinned pnpm behavior before changing `minimumReleaseAge: 0`. Reserve `allowBuilds` for installed
+  packages with lifecycle scripts. Keep registry credentials outside the repo; leave `.npmrc` absent.
 
-Run from the root. `pnpm run dev` / `pnpm run preview` serve docs, not validation.
+## Library
 
-| Check | Command and coverage |
-| --- | --- |
-| Format | `pnpm run format:check`: read-only Biome format/lint/import checks; `pnpm run format` writes fixes. |
-| Types | `pnpm -C src exec tsc --noEmit -p tsconfig.json`: source TS, not full Vue template type checking. |
-| Build | `pnpm run build` -> `pnpm -F=docs build` -> `vitepress build`: integration, not Format/Types/Pack. |
-| Pack | `npm_config_cache=/tmp/lumen-npm-cache npm pack --dry-run --json ./src`: review the full publish file list. |
-| Diff | `git diff --check`. |
+- `@theojs/lumen` ships unbundled TS, Vue, CSS and declarations as ESM. `src/components/index.ts` exports
+  public components; `src/components/common/` is internal. Composables, types and styles are public.
+- Preserve names, props, CSS variables, paths and `src/package.json` contracts (`exports`, `files`, `sideEffects`)
+  unless breaking changes are explicitly approved. Root `readme.md` is a symlink to `src/readme.md`.
+- Keep the `components-var.css` and `iconify-icon` side-effect imports in `src/types/index.ts`.
+- Declare runtime keys inline in `defineProps`. Importing value types is fine, but using
+  `defineProps<ImportedInterface>()` can break Vue SFC compilation. Verify with Build.
 
-Shared-host Build: `flock -w 60 -E 75 /tmp/workspace-content-build-0902.lock pnpm run build`.
-Exit 75 means lock contention; retry within task limits, never bypass/kill the holder. No separate test suite exists.
-Docs exercise package root/styles/components/analytics/public types. Retain change-specific independent artifact checks.
+## Docs site
 
-| Changed surface | Required validation |
-| --- | --- |
-| Only `AGENTS.md` | Diff; verify documented paths/commands and that no other file changed. |
-| Docs or VitePress/Cloudflare config | Format, Build, Diff. |
-| Components, composables or public types | Format, Types, Build, Pack, Diff. |
-| CSS | Format, Build, Pack, Diff. |
-| Dependencies, exports, package files or release config | Aligned frozen install; Format, Types, Build, Pack, Diff. |
-| Build/CI/tooling behavior | Regression tests plus affected full checks, including Build where applicable. |
+- VitePress uses `workspace:*` to exercise the root export, styles, components, analytics and public types.
+  `pnpm run dev` and `pnpm run preview` only serve the site.
+- Use absolute links like `/guide/getting-started` in `docs/.vitepress/configs/sidebar.ts`.
+  The LLM plugin can miss pages when a section `base` is paired with relative links.
 
-## Non-obvious constraints
+## Generated files
 
-- `src/types/index.ts` intentionally imports `components-var.css` and `iconify-icon` for side effects.
-- Keep Vue `defineProps` runtime keys inline; imported property-value types are fine, but
-  `defineProps<ImportedInterface>()` can fail SFC extraction. Build is the integration gate.
-- `pnpm run generate:dts` owns `src/types/index.d.ts`, `src/types/shims.d.ts` and `src/types/style.d.ts`.
-  Run it for generator/output changes and before every release; review all three and commit resulting diffs before release.
-- Keep sidebar links absolute (e.g. `/guide/getting-started`), not section `base` + relative links: the LLM plugin can miss
-  pages. Build emits `llms.txt`/`llms-full.txt`; Cloudflare's `/llms.md`/`llms-full.md` are redirect aliases.
-- `minimumReleaseAge: 0` is intentional; verify pinned pnpm/config semantics before changing it.
-  `allowBuilds` is only for installed packages with lifecycle scripts.
+- Edit sources, not output. Build copies `docs/public/` into `docs/.vitepress/dist/` and emits
+  `llms.txt` and `llms-full.txt`. Cloudflare redirects `/llms.md` and `/llms-full.md` to them.
+- Run `pnpm run generate:dts` for generator or output changes and before every release. Review `index.d.ts`,
+  `shims.d.ts` and `style.d.ts` in `src/types/`. Commit any resulting diffs before release.
 
-## CI and release
+## Delivery and releases
 
-- `.github/workflows/cr.yml` (`Publish Commit`) only previews `src/**` with `pkg-pr-new`, not Format/Types/Build.
-  The scheduled npm download report is not validation either.
-- Cloudflare Pages builds `s-theo/lumen` main with `pnpm run build`, publishing `docs/.vitepress/dist`.
-  Pages, CodeQL default setup and SonarCloud are external integrations, not local workflow definitions.
-- Explicit release authorization only: `pnpm run release` invokes bumpp to create/push a signed commit/tag;
-  the `v*` workflow publishes `src/` to npm via trusted publishing and creates GitHub release notes.
-- Commit/push/PR mutation/merge/publish/deploy/branch deletion require Theo's explicit authorization. Stage exact reviewed
-  paths, push normally, verify remote SHA/checks, and report warnings, Git state and blockers. Distinguish pending/failed/success;
-  do not rebuild unchanged validated inputs after delivery.
+- Validate the final candidate once. Reuse results only if head/base, diff, pins, lockfile, config, toolchain
+  and relevant environment match. Inspect affected artifacts separately. Report failures and rerun invalidated
+  checks only. Keep logs and tools outside build caches. Do not rebuild unchanged inputs after delivery.
+- Get Theo's explicit approval to commit, push, modify PRs, merge, publish, deploy or delete branches.
+  Recheck the remote and candidate. Stage only reviewed paths, push normally and verify the remote SHA and CI.
+  Report Git state, warnings, blockers and which checks passed, failed or remain pending.
+- `.github/workflows/cr.yml` previews `src/**` via `pkg-pr-new`. Neither it nor the scheduled npm download report
+  validates changes. CodeQL default setup, SonarCloud and Cloudflare Pages are external integrations.
+  Pages runs `pnpm run build` on `s-theo/lumen` main and publishes `docs/.vitepress/dist/`.
+- Run `pnpm run release` only with Theo's release approval. It uses bumpp to sign and push the commit and tag.
+  The `v*` workflow publishes `src/` to npm via trusted publishing and creates GitHub release notes.
