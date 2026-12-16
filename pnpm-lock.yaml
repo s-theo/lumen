@@ -210,7 +210,7 @@ importers:
         specifier: workspace:*
         version: link:../src
       vite:
-        specifier: ^8.4.3
+        specifier: ^8.4.4
         version: 8.4.4(jiti@2.7.0)(yaml@2.9.1)
       vitepress:
         specifier: 'catalog:'
